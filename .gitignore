@@ -1,10 +1,25 @@
-# Binaries
+# Binaries & release artifacts
 /agy-telegram
-/agy-telegram-linux
+/agy-telegram-*
 *.exe
+dist/
 
-# Local secrets & runtime config
+# Go test & coverage artifacts
+*.test
+*.out
+coverage.txt
+
+# Local secrets, logs & runtime files
 config.yaml
 .env
+.env.*
+*.log
 tmp/
 .superpowers/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
