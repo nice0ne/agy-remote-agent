@@ -1,0 +1,9 @@
+# Self-Learning & Skill Maintenance
+
+1. **Learn from corrections:** Whenever the user corrects your approach, points out a wrong assumption, or you fix a non-trivial bug after multiple attempts, summarize the root cause and the working fix.
+2. **Persist reusable workflows as Skills:** If a workflow, setup, or troubleshooting pattern is reusable across sessions, create or update a skill at `~/.gemini/config/skills/<skill-name>/SKILL.md` with:
+   - Clear YAML frontmatter (`name`, `description`)
+   - Step-by-step verified commands/patterns
+   - Pitfalls to avoid
+3. **Persist project-specific conventions:** If a rule only applies to the current repository (e.g. build flags, test commands, architecture), update `<workspace>/GEMINI.md` instead of a global skill.
+4. **Ask before writing:** Briefly propose the skill/memory update in 1-2 lines before writing it, unless the user explicitly asked to save/learn it (e.g. via `/learn`).

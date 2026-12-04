@@ -1,0 +1,13 @@
+telegram_bot_token: "123456:ABC-DEF-your-bot-token"
+allowed_user_id: 123456789
+agy_path: "" # optional; defaults to 'agy' resolved via PATH
+default_mode: "accept-edits" # plan | accept-edits | auto
+default_model: ""
+permission_timeout: "10m"
+temp_dir: "" # optional; defaults to os.TempDir()/agy-telegram
+models:
+  - "gemini-2.5-pro"
+  - "gemini-2.5-flash"
+workspaces:
+  - name: "agy-remote"
+    path: "/path/to/agy-remote-agent"
