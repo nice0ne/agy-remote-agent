@@ -17,6 +17,7 @@ import (
 	"github.com/msam/agy-remote-agent/internal/history"
 	"github.com/msam/agy-remote-agent/internal/session"
 	"github.com/msam/agy-remote-agent/internal/skills"
+	"github.com/msam/agy-remote-agent/internal/upload"
 )
 
 type streamView struct {
@@ -26,12 +27,13 @@ type streamView struct {
 }
 
 type Bot struct {
-	cfg     *config.Config
-	api     *tgbotapi.BotAPI
-	lister  history.Lister
-	mgr     *session.Manager
-	mu      sync.Mutex
-	streams map[session.SessionKey]*streamView
+	cfg          *config.Config
+	api          *tgbotapi.BotAPI
+	lister       history.Lister
+	mgr          *session.Manager
+	mu           sync.Mutex
+	streams      map[session.SessionKey]*streamView
+	uploadTokens *upload.TokenStore
 }
 
 func NewBot(cfg *config.Config, lister history.Lister, clientFactory func(ctx context.Context, cwd string) (acp.Client, error)) (*Bot, error) {
@@ -132,7 +134,7 @@ func (b *Bot) handleCommand(ctx context.Context, key session.SessionKey, msg *tg
 
 	switch cmd {
 	case "start", "help":
-		b.sendText(key.ChatID, "Commands:\n/projects - Choose favorite workspace\n/cd <path> - Switch directory\n/new - Start new conversation\n/resume - Resume saved conversation\n/mode - Switch mode\n/model - Switch model\n/skills - List installed skills\n/learn [topic] - Save recent fix/workflow as a skill\n/stop - Cancel running turn\n/status - Show current state")
+		b.sendText(key.ChatID, "Commands:\n/projects - Choose favorite workspace\n/cd <path> - Switch directory\n/new - Start new conversation\n/resume - Resume saved conversation\n/mode - Switch mode\n/model - Switch model\n/skills - List installed skills\n/learn [topic] - Save recent fix/workflow as a skill\n/upload - Get large-file upload link\n/stop - Cancel running turn\n/status - Show current state")
 	case "projects":
 		var rows [][]tgbotapi.InlineKeyboardButton
 		for _, ws := range b.cfg.Workspaces {
@@ -243,6 +245,20 @@ func (b *Bot) handleCommand(ctx context.Context, key session.SessionKey, msg *tg
 		if err := b.mgr.SendPrompt(ctx, key, prompt, nil); err != nil {
 			b.sendText(key.ChatID, "⚠️ "+err.Error())
 		}
+	case "upload":
+		b.mu.Lock()
+		tokens := b.uploadTokens
+		b.mu.Unlock()
+		if !b.cfg.Upload.Enabled || tokens == nil {
+			b.sendText(key.ChatID, "Upload server is not enabled in config.yaml.")
+			return
+		}
+		tok, err := tokens.IssueEphemeralToken()
+		if err != nil {
+			b.sendText(key.ChatID, "❌ "+err.Error())
+			return
+		}
+		b.sendText(key.ChatID, b.FormatUploadLinkMessage(tok))
 	}
 }
 
@@ -424,6 +440,49 @@ func (b *Bot) downloadFile(fileID, name string) (string, error) {
 		return "", err
 	}
 	return dstPath, nil
+}
+
+func (b *Bot) SetUploadTokens(tokens *upload.TokenStore) {
+	b.mu.Lock()
+	b.uploadTokens = tokens
+	b.mu.Unlock()
+}
+
+func (b *Bot) FormatUploadLinkMessage(token string) string {
+	pub := strings.TrimRight(strings.TrimSpace(b.cfg.Upload.PublicURL), "/")
+	if pub != "" {
+		return fmt.Sprintf("📤 Upload link (expires in %s):\n%s/?t=%s", b.cfg.Upload.TokenTTL, pub, token)
+	}
+	return fmt.Sprintf("📤 Upload link (expires in %s):\nhttp://%s/?t=%s\n\nNote: public_url is not configured; accessible via tunnel or SSH forward.", b.cfg.Upload.TokenTTL, b.cfg.Upload.ListenAddr, token)
+}
+
+func FormatUploadCompleteMessage(file upload.CompletedFile) string {
+	return fmt.Sprintf("✅ Upload complete: %s (%s)\nSaved to: `%s`", file.Filename, formatByteSize(file.Size), file.Path)
+}
+
+func formatByteSize(bytes int64) string {
+	const (
+		kb = 1024
+		mb = 1024 * kb
+		gb = 1024 * mb
+	)
+	switch {
+	case bytes < kb:
+		return fmt.Sprintf("%d B", bytes)
+	case bytes < mb:
+		return fmt.Sprintf("%.1f KB", float64(bytes)/kb)
+	case bytes < gb:
+		return fmt.Sprintf("%.1f MB", float64(bytes)/mb)
+	default:
+		return fmt.Sprintf("%.2f GB", float64(bytes)/gb)
+	}
+}
+
+func (b *Bot) NotifyUploadComplete(ctx context.Context, file upload.CompletedFile) {
+	if b == nil || b.api == nil {
+		return
+	}
+	b.sendText(b.cfg.AllowedUserID, FormatUploadCompleteMessage(file))
 }
 
 func (b *Bot) sendText(chatID int64, text string) {

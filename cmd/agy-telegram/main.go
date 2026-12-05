@@ -11,6 +11,7 @@ import (
 	"github.com/msam/agy-remote-agent/internal/config"
 	"github.com/msam/agy-remote-agent/internal/history"
 	"github.com/msam/agy-remote-agent/internal/telegram"
+	"github.com/msam/agy-remote-agent/internal/upload"
 )
 
 func main() {
@@ -31,6 +32,22 @@ func main() {
 	})
 	if err != nil {
 		log.Fatalf("create bot: %v", err)
+	}
+
+	if cfg.Upload.Enabled {
+		tokens := upload.NewTokenStore(cfg.Upload.AuthToken, cfg.Upload.TokenTTL)
+		bot.SetUploadTokens(tokens)
+		uploadSrv, err := upload.NewServer(cfg.Upload, tokens, bot.NotifyUploadComplete)
+		if err != nil {
+			log.Fatalf("create upload server: %v", err)
+		}
+		uploadSrv.SetUIHandler(upload.UIHandler())
+		log.Printf("upload server listening on %s (dir=%s)", cfg.Upload.ListenAddr, cfg.Upload.Dir)
+		go func() {
+			if err := uploadSrv.Run(ctx); err != nil {
+				log.Printf("upload server exited: %v", err)
+			}
+		}()
 	}
 
 	log.Printf("agy-telegram started (allowed_user_id=%d, agy=%s)", cfg.AllowedUserID, cfg.AgyPath)
