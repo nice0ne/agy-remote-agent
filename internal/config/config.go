@@ -20,27 +20,31 @@ type Workspace struct {
 }
 
 type rawUploadConfig struct {
-	Enabled     bool   `yaml:"enabled"`
-	ListenAddr  string `yaml:"listen_addr"`
-	PublicURL   string `yaml:"public_url"`
-	Dir         string `yaml:"dir"`
-	AuthToken   string `yaml:"auth_token"`
-	MaxFileSize string `yaml:"max_file_size"`
-	ChunkSize   string `yaml:"chunk_size"`
-	TokenTTL    string `yaml:"token_ttl"`
-	PartialTTL  string `yaml:"partial_ttl"`
+	Enabled         bool   `yaml:"enabled"`
+	ListenAddr      string `yaml:"listen_addr"`
+	PublicURL       string `yaml:"public_url"`
+	Cloudflared     bool   `yaml:"cloudflared"`
+	CloudflaredPath string `yaml:"cloudflared_path"`
+	Dir             string `yaml:"dir"`
+	AuthToken       string `yaml:"auth_token"`
+	MaxFileSize     string `yaml:"max_file_size"`
+	ChunkSize       string `yaml:"chunk_size"`
+	TokenTTL        string `yaml:"token_ttl"`
+	PartialTTL      string `yaml:"partial_ttl"`
 }
 
 type UploadConfig struct {
-	Enabled     bool
-	ListenAddr  string
-	PublicURL   string
-	Dir         string
-	AuthToken   string
-	MaxFileSize int64
-	ChunkSize   int64
-	TokenTTL    time.Duration
-	PartialTTL  time.Duration
+	Enabled         bool
+	ListenAddr      string
+	PublicURL       string
+	Cloudflared     bool
+	CloudflaredPath string
+	Dir             string
+	AuthToken       string
+	MaxFileSize     int64
+	ChunkSize       int64
+	TokenTTL        time.Duration
+	PartialTTL      time.Duration
 }
 
 type rawConfig struct {
@@ -220,16 +224,23 @@ func parseUploadConfig(raw rawUploadConfig, tempDir string) (UploadConfig, error
 		partialTTL = d
 	}
 
+	cloudflaredPath := strings.TrimSpace(raw.CloudflaredPath)
+	if cloudflaredPath == "" {
+		cloudflaredPath = "cloudflared"
+	}
+
 	return UploadConfig{
-		Enabled:     raw.Enabled,
-		ListenAddr:  listenAddr,
-		PublicURL:   publicURL,
-		Dir:         uploadDir,
-		AuthToken:   strings.TrimSpace(raw.AuthToken),
-		MaxFileSize: maxFileSize,
-		ChunkSize:   chunkSize,
-		TokenTTL:    tokenTTL,
-		PartialTTL:  partialTTL,
+		Enabled:         raw.Enabled,
+		ListenAddr:      listenAddr,
+		PublicURL:       publicURL,
+		Cloudflared:     raw.Cloudflared,
+		CloudflaredPath: cloudflaredPath,
+		Dir:             uploadDir,
+		AuthToken:       strings.TrimSpace(raw.AuthToken),
+		MaxFileSize:     maxFileSize,
+		ChunkSize:       chunkSize,
+		TokenTTL:        tokenTTL,
+		PartialTTL:      partialTTL,
 	}, nil
 }
 

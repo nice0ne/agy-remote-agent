@@ -48,6 +48,17 @@ func main() {
 				log.Printf("upload server exited: %v", err)
 			}
 		}()
+		if cfg.Upload.Cloudflared && cfg.Upload.PublicURL == "" {
+			go func() {
+				err := upload.StartCloudflared(ctx, cfg.Upload.CloudflaredPath, cfg.Upload.ListenAddr, func(u string) {
+					bot.SetUploadPublicURL(u)
+					log.Printf("cloudflared quick tunnel ready: %s", u)
+				})
+				if err != nil {
+					log.Printf("cloudflared exited: %v", err)
+				}
+			}()
+		}
 	}
 
 	log.Printf("agy-telegram started (allowed_user_id=%d, agy=%s)", cfg.AllowedUserID, cfg.AgyPath)

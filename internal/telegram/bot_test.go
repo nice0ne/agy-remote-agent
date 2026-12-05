@@ -128,3 +128,21 @@ func TestFormatUploadCompleteMessage(t *testing.T) {
 		t.Fatalf("expected 512 B in message, got %q", msgB)
 	}
 }
+
+
+func TestFormatUploadLinkMessageDynamicURL(t *testing.T) {
+	b := &Bot{
+		cfg: &config.Config{
+			Upload: config.UploadConfig{
+				Enabled:    true,
+				ListenAddr: "127.0.0.1:8080",
+				TokenTTL:   30 * time.Minute,
+			},
+		},
+	}
+	b.SetUploadPublicURL("https://auto-tunnel.trycloudflare.com/")
+	got := b.FormatUploadLinkMessage("tok123")
+	if !strings.Contains(got, "https://auto-tunnel.trycloudflare.com/?t=tok123") {
+		t.Fatalf("unexpected dynamic link message: %q", got)
+	}
+}

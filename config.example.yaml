@@ -17,6 +17,8 @@ upload:
   enabled: false
   listen_addr: "127.0.0.1:8080"
   public_url: ""            # e.g. "https://upload.example.com" (from Cloudflare Tunnel or Tailscale)
+  cloudflared: false        # Auto-start cloudflared quick tunnel and generate public_url when public_url is empty
+  cloudflared_path: "cloudflared"
   dir: ""                   # Defaults to <temp_dir>/uploads
   auth_token: ""            # Optional static token/PIN for direct browser access
   max_file_size: "500MB"    # Max allowed upload size (e.g. 500MB, 2GB)

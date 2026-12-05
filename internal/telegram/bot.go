@@ -32,8 +32,9 @@ type Bot struct {
 	lister       history.Lister
 	mgr          *session.Manager
 	mu           sync.Mutex
-	streams      map[session.SessionKey]*streamView
-	uploadTokens *upload.TokenStore
+	streams         map[session.SessionKey]*streamView
+	uploadTokens    *upload.TokenStore
+	uploadPublicURL string
 }
 
 func NewBot(cfg *config.Config, lister history.Lister, clientFactory func(ctx context.Context, cwd string) (acp.Client, error)) (*Bot, error) {
@@ -448,8 +449,19 @@ func (b *Bot) SetUploadTokens(tokens *upload.TokenStore) {
 	b.mu.Unlock()
 }
 
+func (b *Bot) SetUploadPublicURL(url string) {
+	b.mu.Lock()
+	b.uploadPublicURL = strings.TrimRight(strings.TrimSpace(url), "/")
+	b.mu.Unlock()
+}
+
 func (b *Bot) FormatUploadLinkMessage(token string) string {
 	pub := strings.TrimRight(strings.TrimSpace(b.cfg.Upload.PublicURL), "/")
+	if pub == "" {
+		b.mu.Lock()
+		pub = b.uploadPublicURL
+		b.mu.Unlock()
+	}
 	if pub != "" {
 		return fmt.Sprintf("📤 Upload link (expires in %s):\n%s/?t=%s", b.cfg.Upload.TokenTTL, pub, token)
 	}
