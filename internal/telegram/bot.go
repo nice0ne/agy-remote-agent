@@ -353,16 +353,16 @@ func (b *Bot) flushStream(key session.SessionKey, sv *streamView, fullText strin
 	if strings.TrimSpace(fullText) == "" {
 		return
 	}
-	chunks := SplitMessage(fullText, MaxTelegramMessageLen)
+	chunks := SplitMessage(fullText, MaxMarkdownChunkLen)
 	for i, chunk := range chunks {
 		if i < len(sv.msgIDs) {
 			if sv.lastSent[i] == chunk {
 				continue
 			}
-			b.editText(key.ChatID, sv.msgIDs[i], chunk)
+			b.editSingleHTML(key.ChatID, sv.msgIDs[i], chunk)
 			sv.lastSent[i] = chunk
 		} else {
-			sent, err := b.api.Send(tgbotapi.NewMessage(key.ChatID, chunk))
+			sent, err := b.sendSingleHTML(key.ChatID, chunk)
 			if err == nil {
 				sv.msgIDs = append(sv.msgIDs, sent.MessageID)
 				sv.lastSent = append(sv.lastSent, chunk)
@@ -504,8 +504,8 @@ func (b *Bot) sendText(chatID int64, text string) {
 	if text == "" || b.api == nil {
 		return
 	}
-	for _, chunk := range SplitMessage(text, MaxTelegramMessageLen) {
-		_, _ = b.api.Send(tgbotapi.NewMessage(chatID, chunk))
+	for _, chunk := range SplitMessage(text, MaxMarkdownChunkLen) {
+		_, _ = b.sendSingleHTML(chatID, chunk)
 	}
 }
 
@@ -513,10 +513,43 @@ func (b *Bot) editText(chatID int64, msgID int, text string) {
 	if text == "" || b.api == nil {
 		return
 	}
-	chunks := SplitMessage(text, MaxTelegramMessageLen)
-	edit := tgbotapi.NewEditMessageText(chatID, msgID, chunks[0])
-	_, _ = b.api.Send(edit)
+	chunks := SplitMessage(text, MaxMarkdownChunkLen)
+	b.editSingleHTML(chatID, msgID, chunks[0])
 	for _, chunk := range chunks[1:] {
-		_, _ = b.api.Send(tgbotapi.NewMessage(chatID, chunk))
+		_, _ = b.sendSingleHTML(chatID, chunk)
 	}
+}
+
+func (b *Bot) sendSingleHTML(chatID int64, raw string) (tgbotapi.Message, error) {
+	formatted := FormatTelegramHTML(raw)
+	if len(formatted) <= MaxTelegramMessageLen {
+		msg := tgbotapi.NewMessage(chatID, formatted)
+		msg.ParseMode = tgbotapi.ModeHTML
+		msg.DisableWebPagePreview = true
+		if sent, err := b.api.Send(msg); err == nil {
+			return sent, nil
+		}
+	}
+	plain := raw
+	if len(plain) > MaxTelegramMessageLen {
+		plain = plain[:MaxTelegramMessageLen]
+	}
+	return b.api.Send(tgbotapi.NewMessage(chatID, plain))
+}
+
+func (b *Bot) editSingleHTML(chatID int64, msgID int, raw string) {
+	formatted := FormatTelegramHTML(raw)
+	if len(formatted) <= MaxTelegramMessageLen {
+		edit := tgbotapi.NewEditMessageText(chatID, msgID, formatted)
+		edit.ParseMode = tgbotapi.ModeHTML
+		edit.DisableWebPagePreview = true
+		if _, err := b.api.Send(edit); err == nil {
+			return
+		}
+	}
+	plain := raw
+	if len(plain) > MaxTelegramMessageLen {
+		plain = plain[:MaxTelegramMessageLen]
+	}
+	_, _ = b.api.Send(tgbotapi.NewEditMessageText(chatID, msgID, plain))
 }
