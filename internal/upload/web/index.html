@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>agy-telegram Upload</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .auth-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .auth-desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="password"],
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 32px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.35);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .dropzone.dragover,
+    .dropzone:active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .dropzone-icon {
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .dropzone-title {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .dropzone-sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .file-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .file-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-name {
+      font-weight: 600;
+      font-size: 0.98rem;
+      word-break: break-all;
+    }
+
+    .file-size {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-idle { background: var(--surface-2); color: var(--muted); }
+    .badge-uploading { background: rgba(56, 189, 248, 0.18); color: var(--accent); }
+    .badge-paused { background: rgba(245, 158, 11, 0.18); color: var(--warning); }
+    .badge-reconnecting { background: rgba(245, 158, 11, 0.18); color: var(--warning); }
+    .badge-completed { background: rgba(34, 197, 94, 0.18); color: var(--success); }
+    .badge-error { background: rgba(239, 68, 68, 0.18); color: var(--danger); }
+
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #60a5fa);
+      transition: width 0.2s ease;
+    }
+
+    .progress-fill.done {
+      background: var(--success);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      color: var(--text);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-right {
+      text-align: right;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      font-family: inherit;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, background-color 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.88rem;
+      word-break: break-word;
+    }
+
+    .alert-error {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .alert-info {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #bae6fd;
+    }
+
+    .complete-box {
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .complete-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #86efac;
+    }
+
+    .path-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .path-code {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .btn-copy {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div class="brand">
+        <h1><span>agy-telegram</span> Upload</h1>
+      </div>
+      <button type="button" id="toggleTokenBtn" class="btn-ghost">Token</button>
+    </header>
+
+    <section id="authCard" class="card hidden">
+      <div class="auth-title">Access Token / PIN</div>
+      <p class="auth-desc">Enter your static upload token or open a fresh <code>/upload</code> link from Telegram.</p>
+      <div id="authError" class="alert alert-error hidden"></div>
+      <div class="input-row">
+        <input type="password" id="tokenInput" placeholder="Enter token or PIN" autocomplete="off">
+        <button type="button" id="saveTokenBtn" class="btn btn-primary" style="flex: 0 0 auto; min-width: 84px;">Save</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <input type="file" id="fileInput" class="hidden">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select a file to upload">
+        <div class="dropzone-icon">&#x1F4E4;</div>
+        <div class="dropzone-title">Tap to select a file</div>
+        <div class="dropzone-sub">Or drag &amp; drop large files here (resumable 5 MB chunks)</div>
+      </div>
+    </section>
+
+    <section id="uploadCard" class="card hidden">
+      <div class="file-header">
+        <div class="file-meta">
+          <div id="fileName" class="file-name">-</div>
+          <div id="fileSize" class="file-size">-</div>
+        </div>
+        <span id="statusBadge" class="badge badge-idle">Idle</span>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div class="stats-grid">
+          <div><span id="percentText" class="stat-val">0.0%</span></div>
+          <div class="stat-right"><span id="bytesText" class="stat-val">0.00 MB / 0.00 MB</span></div>
+          <div>Speed: <span id="speedText" class="stat-val">-- MB/s</span></div>
+          <div class="stat-right">ETA: <span id="etaText" class="stat-val">--</span></div>
+        </div>
+      </div>
+
+      <div id="statusNote" class="alert alert-info hidden"></div>
+      <div id="errorBox" class="alert alert-error hidden"></div>
+
+      <div id="completeBox" class="complete-box hidden">
+        <div class="complete-label">Upload complete! VPS file path:</div>
+        <div class="path-row">
+          <code id="finalPath" class="path-code"></code>
+          <button type="button" id="copyPathBtn" class="btn-copy">Copy</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="startBtn" class="btn btn-primary">Start Upload</button>
+        <button type="button" id="pauseBtn" class="btn btn-secondary hidden">Pause</button>
+        <button type="button" id="cancelBtn" class="btn btn-danger hidden">Cancel</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const TOKEN_KEY = "agy_upload_token";
+      const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024;
+
+      const authCard = document.getElementById("authCard");
+      const authError = document.getElementById("authError");
+      const tokenInput = document.getElementById("tokenInput");
+      const saveTokenBtn = document.getElementById("saveTokenBtn");
+      const toggleTokenBtn = document.getElementById("toggleTokenBtn");
+
+      const fileInput = document.getElementById("fileInput");
+      const dropzone = document.getElementById("dropzone");
+
+      const uploadCard = document.getElementById("uploadCard");
+      const fileNameEl = document.getElementById("fileName");
+      const fileSizeEl = document.getElementById("fileSize");
+      const statusBadge = document.getElementById("statusBadge");
+      const progressFill = document.getElementById("progressFill");
+      const percentText = document.getElementById("percentText");
+      const bytesText = document.getElementById("bytesText");
+      const speedText = document.getElementById("speedText");
+      const etaText = document.getElementById("etaText");
+      const statusNote = document.getElementById("statusNote");
+      const errorBox = document.getElementById("errorBox");
+      const completeBox = document.getElementById("completeBox");
+      const finalPathEl = document.getElementById("finalPath");
+      const copyPathBtn = document.getElementById("copyPathBtn");
+
+      const startBtn = document.getElementById("startBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+
+      let selectedFile = null;
+      let uploadId = null;
+      let offset = 0;
+      let chunkSize = DEFAULT_CHUNK_SIZE;
+      let isUploading = false;
+      let userAborted = false;
+      let abortController = null;
+      let retrySleepCancel = null;
+      let emaSpeedBps = 0;
+
+      function captureQueryToken() {
+        const params = new URLSearchParams(window.location.search);
+        const t = params.get("t");
+        if (t) {
+          sessionStorage.setItem(TOKEN_KEY, t);
+          params.delete("t");
+          const remaining = params.toString();
+          const cleanUrl = window.location.pathname + (remaining ? "?" + remaining : "") + window.location.hash;
+          window.history.replaceState(null, "", cleanUrl);
+        }
+      }
+
+      function getToken() {
+        return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || "";
+      }
+
+      function showAuth(message) {
+        authCard.classList.remove("hidden");
+        if (message) {
+          authError.textContent = message;
+          authError.classList.remove("hidden");
+        } else {
+          authError.classList.add("hidden");
+        }
+      }
+
+      function hideAuth() {
+        authCard.classList.add("hidden");
+        authError.classList.add("hidden");
+      }
+
+      function fingerprintKey(file) {
+        return "agy_upload:" + file.name + ":" + file.size + ":" + file.lastModified;
+      }
+
+      function saveFingerprint(file, id) {
+        try {
+          localStorage.setItem(fingerprintKey(file), JSON.stringify({ id: id }));
+        } catch (_) {}
+      }
+
+      function loadFingerprint(file) {
+        try {
+          const raw = localStorage.getItem(fingerprintKey(file));
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && parsed.id ? parsed : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function clearFingerprint(file) {
+        if (!file) return;
+        try {
+          localStorage.removeItem(fingerprintKey(file));
+        } catch (_) {}
+      }
+
+      function formatMB(bytes) {
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      function formatETA(seconds) {
+        if (!isFinite(seconds) || seconds < 0) return "--";
+        const s = Math.ceil(seconds);
+        if (s < 60) return s + "s";
+        const m = Math.floor(s / 60);
+        const remS = s % 60;
+        if (m < 60) return m + "m " + remS + "s";
+        const h = Math.floor(m / 60);
+        const remM = m % 60;
+        return h + "h " + remM + "m";
+      }
+
+      function setStatus(label, cls) {
+        statusBadge.textContent = label;
+        statusBadge.className = "badge " + cls;
+      }
+
+      function setNote(msg) {
+        if (msg) {
+          statusNote.textContent = msg;
+          statusNote.classList.remove("hidden");
+        } else {
+          statusNote.classList.add("hidden");
+        }
+      }
+
+      function setError(msg) {
+        if (msg) {
+          errorBox.textContent = msg;
+          errorBox.classList.remove("hidden");
+        } else {
+          errorBox.classList.add("hidden");
+        }
+      }
+
+      function updateProgressUI() {
+        if (!selectedFile) return;
+        const total = selectedFile.size;
+        const pct = total > 0 ? Math.min(100, (offset / total) * 100) : 0;
+        progressFill.style.width = pct.toFixed(1) + "%";
+        percentText.textContent = pct.toFixed(1) + "%";
+        bytesText.textContent = formatMB(offset) + " / " + formatMB(total);
+
+        if (isUploading && emaSpeedBps > 0) {
+          const mbps = emaSpeedBps / (1024 * 1024);
+          speedText.textContent = mbps.toFixed(2) + " MB/s";
+          const remainingBytes = Math.max(0, total - offset);
+          etaText.textContent = formatETA(remainingBytes / emaSpeedBps);
+        } else {
+          speedText.textContent = "-- MB/s";
+          etaText.textContent = "--";
+        }
+      }
+
+      function updateButtons(state) {
+        // state: "ready" | "resumable" | "uploading" | "paused" | "completed" | "error"
+        startBtn.classList.add("hidden");
+        pauseBtn.classList.add("hidden");
+        cancelBtn.classList.add("hidden");
+
+        if (state === "ready") {
+          startBtn.textContent = "Start Upload";
+          startBtn.classList.remove("hidden");
+          if (uploadId) cancelBtn.classList.remove("hidden");
+        } else if (state === "resumable" || state === "paused") {
+          const pct = selectedFile && selectedFile.size > 0
+            ? Math.round((offset / selectedFile.size) * 100)
+            : 0;
+          startBtn.textContent = "Continue Upload (" + pct + "%)";
+          startBtn.classList.remove("hidden");
+          cancelBtn.classList.remove("hidden");
+        } else if (state === "uploading") {
+          pauseBtn.classList.remove("hidden");
+          cancelBtn.classList.remove("hidden");
+        } else if (state === "error") {
+          startBtn.textContent = uploadId && offset > 0 ? "Continue Upload" : "Retry Upload";
+          startBtn.classList.remove("hidden");
+          if (uploadId) cancelBtn.classList.remove("hidden");
+        }
+      }
+
+      async function handleUnauthorized() {
+        isUploading = false;
+        userAborted = true;
+        if (abortController) {
+          abortController.abort();
+          abortController = null;
+        }
+        setStatus("Paused", "badge-paused");
+        updateProgressUI();
+        updateButtons(uploadId && offset > 0 ? "paused" : "ready");
+        showAuth("Invalid or expired token. Please enter your static token/PIN or open a fresh /upload link.");
+      }
+
+      async function queryServerStatus(id) {
+        const res = await fetch("/api/uploads/" + encodeURIComponent(id), {
+          method: "GET",
+          headers: {
+            "Authorization": "Bearer " + getToken()
+          }
+        });
+        return res;
+      }
+
+      async function checkResumeState() {
+        if (!selectedFile) return;
+        const saved = loadFingerprint(selectedFile);
+        if (!saved || !getToken()) {
+          uploadId = null;
+          offset = 0;
+          setStatus("Idle", "badge-idle");
+          updateProgressUI();
+          updateButtons("ready");
+          return;
+        }
+
+        try {
+          const res = await queryServerStatus(saved.id);
+          if (res.status === 401) {
+            uploadId = saved.id;
+            showAuth("Token required to check previous upload progress.");
+            updateButtons("ready");
+            return;
+          }
+          if (!res.ok) {
+            clearFingerprint(selectedFile);
+            uploadId = null;
+            offset = 0;
+            setStatus("Idle", "badge-idle");
+            updateProgressUI();
+            updateButtons("ready");
+            return;
+          }
+          const data = await res.json();
+          if (data.complete || data.size !== selectedFile.size) {
+            clearFingerprint(selectedFile);
+            uploadId = null;
+            offset = 0;
+            setStatus("Idle", "badge-idle");
+            updateProgressUI();
+            updateButtons("ready");
+            return;
+          }
+          uploadId = data.id;
+          offset = data.offset || 0;
+          updateProgressUI();
+          if (offset > 0) {
+            setStatus("Paused", "badge-paused");
+            setNote("Previous partial upload found on server (" + formatMB(offset) + ").");
+            updateButtons("resumable");
+          } else {
+            setStatus("Idle", "badge-idle");
+            updateButtons("ready");
+          }
+        } catch (_) {
+          uploadId = saved.id;
+          offset = 0;
+          setStatus("Idle", "badge-idle");
+          updateProgressUI();
+          updateButtons("ready");
+        }
+      }
+
+      function selectFile(file) {
+        if (!file) return;
+        if (isUploading) {
+          pauseUpload();
+        }
+        selectedFile = file;
+        uploadId = null;
+        offset = 0;
+        emaSpeedBps = 0;
+        progressFill.classList.remove("done");
+        completeBox.classList.add("hidden");
+        setError("");
+        setNote("");
+
+        fileNameEl.textContent = file.name;
+        fileSizeEl.textContent = formatMB(file.size) + " (" + file.size.toLocaleString() + " bytes)";
+        uploadCard.classList.remove("hidden");
+
+        checkResumeState();
+      }
+
+      function sleepCancellable(ms) {
+        return new Promise(function (resolve) {
+          const timer = setTimeout(function () {
+            retrySleepCancel = null;
+            resolve(true);
+          }, ms);
+          retrySleepCancel = function () {
+            clearTimeout(timer);
+            retrySleepCancel = null;
+            resolve(false);
+          };
+        });
+      }
+
+      function markCompleted(path) {
+        isUploading = false;
+        offset = selectedFile.size;
+        progressFill.classList.add("done");
+        setStatus("Completed", "badge-completed");
+        setNote("");
+        setError("");
+        updateProgressUI();
+        updateButtons("completed");
+        clearFingerprint(selectedFile);
+        finalPathEl.textContent = path || "";
+        completeBox.classList.remove("hidden");
+      }
+
+      async function createUploadSession() {
+        const res = await fetch("/api/uploads", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + getToken(),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            filename: selectedFile.name,
+            size: selectedFile.size
+          })
+        });
+
+        if (res.status === 401) {
+          await handleUnauthorized();
+          return false;
+        }
+        if (!res.ok) {
+          const msg = await res.text();
+          throw new Error(msg || ("Failed to initialize upload (HTTP " + res.status + ")"));
+        }
+
+        const data = await res.json();
+        uploadId = data.id;
+        offset = data.offset || 0;
+        chunkSize = data.chunk_size || DEFAULT_CHUNK_SIZE;
+        saveFingerprint(selectedFile, uploadId);
+        return true;
+      }
+
+      async function runUploadLoop() {
+        if (!selectedFile) return;
+        if (!getToken()) {
+          showAuth("Please enter an access token or PIN before uploading.");
+          return;
+        }
+
+        isUploading = true;
+        userAborted = false;
+        setError("");
+        setNote("");
+        completeBox.classList.add("hidden");
+        progressFill.classList.remove("done");
+        setStatus("Uploading", "badge-uploading");
+        updateButtons("uploading");
+
+        let retryAttempt = 0;
+
+        try {
+          if (!uploadId) {
+            const ok = await createUploadSession();
+            if (!ok) return;
+          }
+
+          while (offset < selectedFile.size && isUploading && !userAborted) {
+            const end = Math.min(offset + chunkSize, selectedFile.size);
+            const chunk = selectedFile.slice(offset, end);
+            const t0 = performance.now();
+
+            abortController = new AbortController();
+            try {
+              const res = await fetch("/api/uploads/" + encodeURIComponent(uploadId), {
+                method: "PATCH",
+                headers: {
+                  "Authorization": "Bearer " + getToken(),
+                  "Upload-Offset": String(offset),
+                  "Content-Type": "application/offset+octet-stream"
+                },
+                body: chunk,
+                signal: abortController.signal
+              });
+              abortController = null;
+
+              if (res.status === 401) {
+                await handleUnauthorized();
+                return;
+              }
+
+              if (res.status === 409) {
+                const conflict = await res.json().catch(function () { return {}; });
+                if (typeof conflict.offset === "number") {
+                  offset = conflict.offset;
+                  updateProgressUI();
+                  continue;
+                }
+                throw new Error("Offset conflict (409) without server offset");
+              }
+
+              if (res.status >= 500) {
+                const err = new Error("Server error (HTTP " + res.status + ")");
+                err.retryable = true;
+                throw err;
+              }
+
+              if (!res.ok) {
+                const errText = await res.text();
+                throw new Error(errText || ("Upload failed (HTTP " + res.status + ")"));
+              }
+
+              const data = await res.json();
+              const newOffset = typeof data.offset === "number" ? data.offset : end;
+              const elapsedSec = Math.max(0.001, (performance.now() - t0) / 1000);
+              const sentBytes = Math.max(0, newOffset - offset);
+              const instantBps = sentBytes / elapsedSec;
+              emaSpeedBps = emaSpeedBps > 0 ? (0.3 * instantBps + 0.7 * emaSpeedBps) : instantBps;
+
+              offset = newOffset;
+              retryAttempt = 0;
+              setStatus("Uploading", "badge-uploading");
+              setNote("");
+              updateProgressUI();
+
+              if (data.complete) {
+                markCompleted(data.path);
+                return;
+              }
+            } catch (err) {
+              abortController = null;
+              if (userAborted || (err && err.name === "AbortError")) {
+                return;
+              }
+              const isNetworkErr = err instanceof TypeError;
+              if (!isNetworkErr && !(err && err.retryable)) {
+                throw err;
+              }
+
+              const delayMs = Math.min(1000 * Math.pow(2, retryAttempt), 30000);
+              retryAttempt++;
+              setStatus("Reconnecting...", "badge-reconnecting");
+              setNote("Connection issue (" + err.message + "). Retrying in " + Math.round(delayMs / 1000) + "s...");
+
+              const continued = await sleepCancellable(delayMs);
+              if (!continued || userAborted) {
+                return;
+              }
+
+              try {
+                const statusRes = await queryServerStatus(uploadId);
+                if (statusRes.status === 401) {
+                  await handleUnauthorized();
+                  return;
+                }
+                if (statusRes.status === 404) {
+                  clearFingerprint(selectedFile);
+                  uploadId = null;
+                  throw new Error("Upload session no longer exists on server.");
+                }
+                if (statusRes.ok) {
+                  const statusData = await statusRes.json();
+                  if (statusData.complete) {
+                    markCompleted(statusData.path);
+                    return;
+                  }
+                  offset = statusData.offset || 0;
+                  setStatus("Uploading", "badge-uploading");
+                  setNote("");
+                  updateProgressUI();
+                }
+              } catch (syncErr) {
+                if (syncErr && !(syncErr instanceof TypeError)) {
+                  throw syncErr;
+                }
+              }
+            }
+          }
+        } catch (fatalErr) {
+          isUploading = false;
+          setStatus("Error", "badge-error");
+          setNote("");
+          setError(fatalErr && fatalErr.message ? fatalErr.message : "Upload failed.");
+          updateProgressUI();
+          updateButtons("error");
+        }
+      }
+
+      function pauseUpload() {
+        if (!isUploading) return;
+        userAborted = true;
+        isUploading = false;
+        if (abortController) {
+          abortController.abort();
+          abortController = null;
+        }
+        if (retrySleepCancel) {
+          retrySleepCancel();
+        }
+        setStatus("Paused", "badge-paused");
+        setNote("Upload paused. You can continue anytime.");
+        updateProgressUI();
+        updateButtons("paused");
+      }
+
+      async function cancelUpload() {
+        userAborted = true;
+        isUploading = false;
+        if (abortController) {
+          abortController.abort();
+          abortController = null;
+        }
+        if (retrySleepCancel) {
+          retrySleepCancel();
+        }
+
+        const idToDelete = uploadId;
+        clearFingerprint(selectedFile);
+        uploadId = null;
+        offset = 0;
+        emaSpeedBps = 0;
+
+        if (idToDelete && getToken()) {
+          try {
+            await fetch("/api/uploads/" + encodeURIComponent(idToDelete), {
+              method: "DELETE",
+              headers: {
+                "Authorization": "Bearer " + getToken()
+              }
+            });
+          } catch (_) {}
+        }
+
+        setStatus("Idle", "badge-idle");
+        setNote("");
+        setError("");
+        completeBox.classList.add("hidden");
+        progressFill.classList.remove("done");
+        updateProgressUI();
+        updateButtons("ready");
+      }
+
+      // Event bindings
+      captureQueryToken();
+      if (!getToken()) {
+        showAuth("");
+      }
+
+      toggleTokenBtn.addEventListener("click", function () {
+        if (authCard.classList.contains("hidden")) {
+          showAuth("");
+        } else {
+          hideAuth();
+        }
+      });
+
+      saveTokenBtn.addEventListener("click", function () {
+        const val = tokenInput.value.trim();
+        if (!val) {
+          showAuth("Please enter a non-empty token.");
+          return;
+        }
+        sessionStorage.removeItem(TOKEN_KEY);
+        localStorage.setItem(TOKEN_KEY, val);
+        tokenInput.value = "";
+        hideAuth();
+        if (selectedFile && !isUploading) {
+          checkResumeState();
+        }
+      });
+
+      tokenInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          saveTokenBtn.click();
+        }
+      });
+
+      dropzone.addEventListener("click", function () {
+        fileInput.click();
+      });
+
+      dropzone.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      dropzone.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+
+      dropzone.addEventListener("dragleave", function () {
+        dropzone.classList.remove("dragover");
+      });
+
+      dropzone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          selectFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      fileInput.addEventListener("change", function () {
+        if (fileInput.files && fileInput.files.length > 0) {
+          selectFile(fileInput.files[0]);
+        }
+      });
+
+      startBtn.addEventListener("click", runUploadLoop);
+      pauseBtn.addEventListener("click", pauseUpload);
+      cancelBtn.addEventListener("click", cancelUpload);
+
+      copyPathBtn.addEventListener("click", async function () {
+        const text = finalPathEl.textContent;
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          copyPathBtn.textContent = "Copied!";
+          setTimeout(function () {
+            copyPathBtn.textContent = "Copy";
+          }, 1500);
+        } catch (_) {
+          copyPathBtn.textContent = "Failed";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
