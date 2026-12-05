@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,16 +19,41 @@ type Workspace struct {
 	Path string `yaml:"path"`
 }
 
+type rawUploadConfig struct {
+	Enabled     bool   `yaml:"enabled"`
+	ListenAddr  string `yaml:"listen_addr"`
+	PublicURL   string `yaml:"public_url"`
+	Dir         string `yaml:"dir"`
+	AuthToken   string `yaml:"auth_token"`
+	MaxFileSize string `yaml:"max_file_size"`
+	ChunkSize   string `yaml:"chunk_size"`
+	TokenTTL    string `yaml:"token_ttl"`
+	PartialTTL  string `yaml:"partial_ttl"`
+}
+
+type UploadConfig struct {
+	Enabled     bool
+	ListenAddr  string
+	PublicURL   string
+	Dir         string
+	AuthToken   string
+	MaxFileSize int64
+	ChunkSize   int64
+	TokenTTL    time.Duration
+	PartialTTL  time.Duration
+}
+
 type rawConfig struct {
-	TelegramBotToken  string      `yaml:"telegram_bot_token"`
-	AllowedUserID     int64       `yaml:"allowed_user_id"`
-	AgyPath           string      `yaml:"agy_path"`
-	DefaultMode       string      `yaml:"default_mode"`
-	DefaultModel      string      `yaml:"default_model"`
-	PermissionTimeout string      `yaml:"permission_timeout"`
-	TempDir           string      `yaml:"temp_dir"`
-	Models            []string    `yaml:"models"`
-	Workspaces        []Workspace `yaml:"workspaces"`
+	TelegramBotToken  string          `yaml:"telegram_bot_token"`
+	AllowedUserID     int64           `yaml:"allowed_user_id"`
+	AgyPath           string          `yaml:"agy_path"`
+	DefaultMode       string          `yaml:"default_mode"`
+	DefaultModel      string          `yaml:"default_model"`
+	PermissionTimeout string          `yaml:"permission_timeout"`
+	TempDir           string          `yaml:"temp_dir"`
+	Models            []string        `yaml:"models"`
+	Workspaces        []Workspace     `yaml:"workspaces"`
+	Upload            rawUploadConfig `yaml:"upload"`
 }
 
 type Config struct {
@@ -40,6 +66,7 @@ type Config struct {
 	TempDir           string
 	Models            []string
 	Workspaces        []Workspace
+	Upload            UploadConfig
 }
 
 // Load reads YAML configuration (if path is non-empty and exists) and applies environment overrides.
@@ -67,6 +94,15 @@ func Load(path string) (*Config, error) {
 	}
 	if v := strings.TrimSpace(os.Getenv("AGY_PATH")); v != "" {
 		raw.AgyPath = v
+	}
+	if v := strings.TrimSpace(os.Getenv("UPLOAD_AUTH_TOKEN")); v != "" {
+		raw.Upload.AuthToken = v
+	}
+	if v := strings.TrimSpace(os.Getenv("UPLOAD_PUBLIC_URL")); v != "" {
+		raw.Upload.PublicURL = v
+	}
+	if v := strings.TrimSpace(os.Getenv("UPLOAD_LISTEN_ADDR")); v != "" {
+		raw.Upload.ListenAddr = v
 	}
 
 	if raw.TelegramBotToken == "" {
@@ -114,6 +150,11 @@ func Load(path string) (*Config, error) {
 		})
 	}
 
+	uploadCfg, err := parseUploadConfig(raw.Upload, tempDir)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Config{
 		TelegramBotToken:  raw.TelegramBotToken,
 		AllowedUserID:     raw.AllowedUserID,
@@ -124,7 +165,118 @@ func Load(path string) (*Config, error) {
 		TempDir:           tempDir,
 		Models:            raw.Models,
 		Workspaces:        workspaces,
+		Upload:            uploadCfg,
 	}, nil
+}
+
+func parseUploadConfig(raw rawUploadConfig, tempDir string) (UploadConfig, error) {
+	listenAddr := strings.TrimSpace(raw.ListenAddr)
+	if listenAddr == "" {
+		listenAddr = "127.0.0.1:8080"
+	}
+
+	publicURL := strings.TrimRight(strings.TrimSpace(raw.PublicURL), "/")
+
+	uploadDir := strings.TrimSpace(raw.Dir)
+	if uploadDir == "" {
+		uploadDir = filepath.Join(tempDir, "uploads")
+	} else {
+		uploadDir = filepath.Clean(filepath.FromSlash(uploadDir))
+	}
+
+	maxFileSize := int64(500 * 1024 * 1024)
+	if strings.TrimSpace(raw.MaxFileSize) != "" {
+		sz, err := ParseByteSize(raw.MaxFileSize)
+		if err != nil {
+			return UploadConfig{}, fmt.Errorf("invalid upload.max_file_size: %w", err)
+		}
+		maxFileSize = sz
+	}
+
+	chunkSize := int64(5 * 1024 * 1024)
+	if strings.TrimSpace(raw.ChunkSize) != "" {
+		sz, err := ParseByteSize(raw.ChunkSize)
+		if err != nil {
+			return UploadConfig{}, fmt.Errorf("invalid upload.chunk_size: %w", err)
+		}
+		chunkSize = sz
+	}
+
+	tokenTTL := 30 * time.Minute
+	if strings.TrimSpace(raw.TokenTTL) != "" {
+		d, err := time.ParseDuration(strings.TrimSpace(raw.TokenTTL))
+		if err != nil || d <= 0 {
+			return UploadConfig{}, fmt.Errorf("invalid upload.token_ttl: %q", raw.TokenTTL)
+		}
+		tokenTTL = d
+	}
+
+	partialTTL := 24 * time.Hour
+	if strings.TrimSpace(raw.PartialTTL) != "" {
+		d, err := time.ParseDuration(strings.TrimSpace(raw.PartialTTL))
+		if err != nil || d <= 0 {
+			return UploadConfig{}, fmt.Errorf("invalid upload.partial_ttl: %q", raw.PartialTTL)
+		}
+		partialTTL = d
+	}
+
+	return UploadConfig{
+		Enabled:     raw.Enabled,
+		ListenAddr:  listenAddr,
+		PublicURL:   publicURL,
+		Dir:         uploadDir,
+		AuthToken:   strings.TrimSpace(raw.AuthToken),
+		MaxFileSize: maxFileSize,
+		ChunkSize:   chunkSize,
+		TokenTTL:    tokenTTL,
+		PartialTTL:  partialTTL,
+	}, nil
+}
+
+// ParseByteSize parses a human-readable byte size (e.g. "500MB", "2GB", "512KB", "1024")
+// using base-1024 units (B, KB, MB, GB). Rejects empty, non-positive, or invalid values.
+func ParseByteSize(s string) (int64, error) {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return 0, errors.New("byte size cannot be empty")
+	}
+
+	upper := strings.ToUpper(trimmed)
+	units := []struct {
+		suffix string
+		mult   int64
+	}{
+		{"GB", 1024 * 1024 * 1024},
+		{"MB", 1024 * 1024},
+		{"KB", 1024},
+		{"B", 1},
+	}
+
+	mult := int64(1)
+	numPart := trimmed
+	for _, u := range units {
+		if strings.HasSuffix(upper, u.suffix) {
+			mult = u.mult
+			numPart = strings.TrimSpace(trimmed[:len(trimmed)-len(u.suffix)])
+			break
+		}
+	}
+
+	if numPart == "" {
+		return 0, fmt.Errorf("invalid byte size %q", s)
+	}
+
+	val, err := strconv.ParseInt(numPart, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid byte size %q: %w", s, err)
+	}
+	if val <= 0 {
+		return 0, fmt.Errorf("byte size must be positive: %q", s)
+	}
+	if val > math.MaxInt64/mult {
+		return 0, fmt.Errorf("byte size %q overflows int64", s)
+	}
+	return val * mult, nil
 }
 
 // ValidateDir verifies that path exists and is a directory, returning its cleaned path.
