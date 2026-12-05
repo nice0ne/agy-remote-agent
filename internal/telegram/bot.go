@@ -465,6 +465,9 @@ func (b *Bot) FormatUploadLinkMessage(token string) string {
 	if pub != "" {
 		return fmt.Sprintf("📤 Upload link (expires in %s):\n%s/?t=%s", b.cfg.Upload.TokenTTL, pub, token)
 	}
+	if b.cfg.Upload.Cloudflared {
+		return fmt.Sprintf("📤 Upload link (expires in %s):\nhttp://%s/?t=%s\n\nNote: cloudflared tunnel is still starting or failed to start (check service logs).", b.cfg.Upload.TokenTTL, b.cfg.Upload.ListenAddr, token)
+	}
 	return fmt.Sprintf("📤 Upload link (expires in %s):\nhttp://%s/?t=%s\n\nNote: public_url is not configured; accessible via tunnel or SSH forward.", b.cfg.Upload.TokenTTL, b.cfg.Upload.ListenAddr, token)
 }
 

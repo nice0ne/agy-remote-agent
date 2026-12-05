@@ -76,42 +76,56 @@ This installs the binary and config to `/opt/agy-telegram`, copies `deploy/agy-t
 
 ## Large File Uploads (VPS + Tunnel)
 
-Telegram's Bot API caps bot file downloads at ~20 MB. To send larger files (e.g. 200 MB+ archives, videos, or datasets) from a phone or browser to your VPS, `agy-telegram` includes a built-in resumable chunked HTTP upload server with progress tracking, pause/continue, and automatic retry.
+Telegram's Bot API caps bot file downloads at ~20 MB. To send larger files (e.g. 200 MB+ archives, videos, SQL dumps, or datasets) from a smartphone or browser to your VPS, `agy-telegram` includes a built-in resumable chunked HTTP upload server with:
 
-### 1. Enable in `config.yaml`
+- **Mobile-friendly web UI** embedded directly in the binary (no extra dependencies)
+- **Live progress** (`%`, `MB / Total MB`, transfer speed `MB/s`, ETA)
+- **Pause, Continue & Auto-Retry** on unstable mobile networks, plus resume across browser refreshes
+- **Cloudflare-compatible 5 MB chunks** (supports 200 MB–2 GB+ files well below Cloudflare's 100 MB per-request limit)
+- **Centralized storage & Telegram notification** with the saved VPS file path once complete
 
-```yaml
-upload:
-  enabled: true
-  listen_addr: "127.0.0.1:8080"
-  public_url: "https://upload.example.com" # Your tunnel URL
-  max_file_size: "500MB"
-  chunk_size: "5MB"
-  token_ttl: "30m"
-  partial_ttl: "24h"
-```
+### Option A: Auto-Generated Cloudflare Quick Tunnel (Zero Domain)
 
-### 2. Expose `127.0.0.1:8080` Securely
+If you don't have a custom domain, `agy-telegram` can automatically launch `cloudflared` and capture the generated `https://*.trycloudflare.com` URL for `/upload`:
 
-Keep `listen_addr` bound to `127.0.0.1:8080` and expose it over HTTPS using a tunnel:
+1. Install `cloudflared` on your VPS (Linux `amd64`):
+   ```bash
+   curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared
+   chmod +x /usr/local/bin/cloudflared
+   ```
+2. Enable `upload` and `cloudflared` in `config.yaml` (leave `public_url` empty):
+   ```yaml
+   upload:
+     enabled: true
+     cloudflared: true
+     listen_addr: "127.0.0.1:8080"
+     max_file_size: "500MB"
+     chunk_size: "5MB"
+     token_ttl: "30m"
+     partial_ttl: "24h"
+   ```
+3. Start `agy-telegram`. Once `cloudflared` connects (~2–4 seconds), `/upload` in Telegram will automatically return the live `https://<random>.trycloudflare.com/?t=<token>` link.
 
-- **Cloudflare Tunnel**:
+### Option B: Static URL (Named Cloudflare Tunnel or Tailscale)
+
+For a permanent URL across restarts, keep `listen_addr` bound to `127.0.0.1:8080`, set `cloudflared: false`, and configure `public_url` in `config.yaml`:
+
+- **Named Cloudflare Tunnel** (with your own domain in Cloudflare DNS):
+  Point your tunnel ingress to `http://127.0.0.1:8080` and set `public_url: "https://upload.example.com"`.
+- **Tailscale Serve / Funnel** (no domain required):
   ```bash
-  cloudflared tunnel --url http://127.0.0.1:8080
+  tailscale serve --bg http://127.0.0.1:8080
+  # or `tailscale funnel --bg http://127.0.0.1:8080` for public internet access
   ```
-  (Or configure a named tunnel pointing to `http://127.0.0.1:8080` and set `public_url` to your custom domain.)
+  Set `public_url` to your `https://<node>.<tailnet>.ts.net` URL.
 
-- **Tailscale Serve / Funnel**:
-  ```bash
-  tailscale serve https / http://127.0.0.1:8080
-  ```
-  (Or `tailscale funnel` if you need public internet access outside your tailnet.)
+> **Optional settings & overrides:** `upload.dir` defaults to `<temp_dir>/uploads`; `upload.auth_token` enables an optional static PIN/token for direct browser bookmarks. Environment overrides `UPLOAD_AUTH_TOKEN`, `UPLOAD_PUBLIC_URL`, and `UPLOAD_LISTEN_ADDR` are also supported.
 
-### 3. Workflow
+### Workflow
 
-1. Run `/upload` in Telegram to receive a temporary, single-use upload link.
-2. Open the link on your phone or browser and select your file (uploads automatically resume from the last chunk if your mobile signal drops).
-3. Once complete, the bot posts the saved VPS file path in Telegram, ready to reference in `agy`.
+1. Run `/upload` in Telegram to receive a temporary authenticated upload link.
+2. Open the link on your smartphone and select your file (if your connection drops or you pause, tap **Continue** to resume from the last saved chunk).
+3. When the upload finishes, the bot posts the saved VPS file path in Telegram so you can immediately reference it in your `agy` coding prompt.
 
 ## Development & Releases
 
