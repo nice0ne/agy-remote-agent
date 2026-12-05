@@ -11,3 +11,15 @@ models:
 workspaces:
   - name: "agy-remote"
     path: "/path/to/agy-remote-agent"
+
+# Optional resumable large-file HTTP upload server (for files > 20MB Telegram limit)
+upload:
+  enabled: false
+  listen_addr: "127.0.0.1:8080"
+  public_url: ""            # e.g. "https://upload.example.com" (from Cloudflare Tunnel or Tailscale)
+  dir: ""                   # Defaults to <temp_dir>/uploads
+  auth_token: ""            # Optional static token/PIN for direct browser access
+  max_file_size: "500MB"    # Max allowed upload size (e.g. 500MB, 2GB)
+  chunk_size: "5MB"         # Chunk size per PATCH request
+  token_ttl: "30m"          # Lifetime of /upload links from Telegram
+  partial_ttl: "24h"        # Auto-cleanup age for incomplete uploads

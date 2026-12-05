@@ -61,6 +61,7 @@ $env:GOOS="linux"; $env:GOARCH="amd64"; go build -o agy-telegram-linux ./cmd/agy
 - `/status` — Show current session status
 - `/skills` — List or invoke available skills
 - `/learn` — Save or manage learned instructions
+- `/upload` — Generate a temporary upload link for large files
 
 ## Ubuntu Systemd Deployment
 
@@ -72,6 +73,45 @@ chmod +x deploy/install-ubuntu-service.sh
 ```
 
 This installs the binary and config to `/opt/agy-telegram`, copies `deploy/agy-telegram.service` to `/etc/systemd/system/agy-telegram.service`, and enables/starts the service.
+
+## Large File Uploads (VPS + Tunnel)
+
+Telegram's Bot API caps bot file downloads at ~20 MB. To send larger files (e.g. 200 MB+ archives, videos, or datasets) from a phone or browser to your VPS, `agy-telegram` includes a built-in resumable chunked HTTP upload server with progress tracking, pause/continue, and automatic retry.
+
+### 1. Enable in `config.yaml`
+
+```yaml
+upload:
+  enabled: true
+  listen_addr: "127.0.0.1:8080"
+  public_url: "https://upload.example.com" # Your tunnel URL
+  max_file_size: "500MB"
+  chunk_size: "5MB"
+  token_ttl: "30m"
+  partial_ttl: "24h"
+```
+
+### 2. Expose `127.0.0.1:8080` Securely
+
+Keep `listen_addr` bound to `127.0.0.1:8080` and expose it over HTTPS using a tunnel:
+
+- **Cloudflare Tunnel**:
+  ```bash
+  cloudflared tunnel --url http://127.0.0.1:8080
+  ```
+  (Or configure a named tunnel pointing to `http://127.0.0.1:8080` and set `public_url` to your custom domain.)
+
+- **Tailscale Serve / Funnel**:
+  ```bash
+  tailscale serve https / http://127.0.0.1:8080
+  ```
+  (Or `tailscale funnel` if you need public internet access outside your tailnet.)
+
+### 3. Workflow
+
+1. Run `/upload` in Telegram to receive a temporary, single-use upload link.
+2. Open the link on your phone or browser and select your file (uploads automatically resume from the last chunk if your mobile signal drops).
+3. Once complete, the bot posts the saved VPS file path in Telegram, ready to reference in `agy`.
 
 ## Development & Releases
 
